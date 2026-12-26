@@ -1,0 +1,56 @@
+[
+  {
+    "id": "roads",
+    "name": "Roads & Infrastructure",
+    "name_ta": "சாலை மற்றும் உள்கட்டமைப்பு",
+    "keywords": ["pothole", "road", "footpath", "sidewalk", "road damage", "சாலை", "பள்ளம்"],
+    "sla_hours": 72,
+    "rules": "Road defects, unsafe footpaths, and damaged public road surfaces.",
+    "contact": "Chennai Corporation - Roads"
+  },
+  {
+    "id": "water",
+    "name": "Water & Sewerage",
+    "name_ta": "குடிநீர் மற்றும் கழிவுநீர்",
+    "keywords": ["water", "leak", "pipe", "sewage", "drain", "manhole", "overflow", "குடிநீர்", "கழிவு நீர்"],
+    "sla_hours": 48,
+    "rules": "Water supply interruptions, leaking mains, blocked drains, and sewage overflow.",
+    "contact": "Chennai Metro Water"
+  },
+  {
+    "id": "sanitation",
+    "name": "Public Health & Sanitation",
+    "name_ta": "பொது சுகாதாரம் மற்றும் தூய்மை",
+    "keywords": ["garbage", "waste", "trash", "litter", "dump", "rubbish", "குப்பை"],
+    "sla_hours": 48,
+    "rules": "Missed waste collection, illegal dumping, and public-space cleanliness.",
+    "contact": "Chennai Corporation - Solid Waste"
+  },
+  {
+    "id": "streetlights",
+    "name": "Street Lighting & Electrical",
+    "name_ta": "தெரு விளக்கு மற்றும் மின்சாரம்",
+    "keywords": ["streetlight", "street light", "lamp", "light pole", "dark street", "விளக்கு"],
+    "sla_hours": 72,
+    "rules": "Non-functioning public street lights and damaged lighting infrastructure.",
+    "contact": "Chennai Corporation - Electrical"
+  },
+  {
+    "id": "parks",
+    "name": "Parks & Public Spaces",
+    "name_ta": "பூங்காக்கள் மற்றும் பொது இடங்கள்",
+    "keywords": ["park", "tree", "playground", "bench", "public space", "பூங்கா"],
+    "sla_hours": 120,
+    "rules": "Maintenance and safety issues in parks, playgrounds, and public spaces.",
+    "contact": "Chennai Corporation - Parks"
+  },
+  {
+    "id": "traffic",
+    "name": "Traffic & Road Safety",
+    "name_ta": "போக்குவரத்து மற்றும் சாலை பாதுகாப்பு",
+    "keywords": ["traffic", "signal", "sign", "crossing", "accident", "road safety", "போக்குவரத்து"],
+    "sla_hours": 24,
+    "rules": "Damaged traffic signals, missing signs, and immediate public road-safety hazards.",
+    "contact": "Greater Chennai Traffic Police"
+  }
+]

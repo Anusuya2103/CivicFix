@@ -1,0 +1,8 @@
+[
+  {"type": "school", "label": "School zone (demo)", "latitude": 13.0418, "longitude": 80.2337},
+  {"type": "hospital", "label": "Hospital zone (demo)", "latitude": 13.0404, "longitude": 80.2402},
+  {"type": "school", "label": "School zone (demo)", "latitude": 13.0067, "longitude": 80.2572},
+  {"type": "hospital", "label": "Hospital zone (demo)", "latitude": 13.0019, "longitude": 80.2561},
+  {"type": "school", "label": "School zone (demo)", "latitude": 13.0335, "longitude": 80.2691},
+  {"type": "hospital", "label": "Hospital zone (demo)", "latitude": 13.0569, "longitude": 80.2751}
+]
