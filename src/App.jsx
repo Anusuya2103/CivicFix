@@ -43,6 +43,25 @@ function relativeTime(value) {
   return hours < 1 ? 'Just now' : hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`
 }
 
+function agentResultSummary(event) {
+  const result = event.result
+  if (!result || typeof result !== 'object') return ''
+  if (result.error) return result.error
+  if (event.tool === 'analyze_photo') {
+    return result.source === 'vision unavailable; human review required'
+      ? 'Photo received; visual check requires human review'
+      : `Severity: ${result.severity || 'review needed'}`
+  }
+  if (event.tool === 'get_location') return result.latitude == null ? result.address : `Pin: ${result.latitude.toFixed(4)}, ${result.longitude.toFixed(4)}`
+  if (event.tool === 'find_department') return `${result.name} · ${result.sla_hours}h response target`
+  if (event.tool === 'check_duplicates') return result.matches?.length ? `${result.matches.length} similar nearby report(s) found` : 'No nearby duplicate found'
+  if (event.tool === 'score_priority') return `Priority ${result.score}/100 · ${result.label}`
+  if (event.tool === 'draft_complaint') return `${result.department} · bilingual draft ready`
+  if (event.tool === 'file_complaint') return `${result.ticket_id}${result.merged ? ' · added as an upvote' : ' · ticket created'}`
+  if (event.tool === 'escalate') return result.breached ? 'SLA breach approved and escalated' : 'SLA has not been breached'
+  return ''
+}
+
 function localDraft(issue) {
   const text = issue.toLowerCase()
   const [department, sla_hours] = text.includes('water') || text.includes('leak') || text.includes('drain') ? DEPARTMENTS.Water
@@ -180,12 +199,33 @@ function App() {
 
   async function approveAndFile() {
     if (!draft) return
+    const requestBody = {
+      approved: true,
+      user_id: USER_ID,
+      issue: draft.issue,
+      issue_ta: draft.tamil || draft.issue_ta || '',
+      department_id: draft.department_id,
+      department: draft.department,
+      latitude: draft.latitude,
+      longitude: draft.longitude,
+      address: draft.address,
+      severity: draft.severity,
+      priority: draft.priority,
+      sla_hours: draft.sla_hours,
+    }
     let result
     try {
-      const response = await fetch(`${API}/api/complaints`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...draft, user_id: USER_ID, approved: true }) })
-      if (!response.ok) throw new Error('Backend unavailable')
+      const response = await fetch(`${API}/api/complaints`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requestBody) })
+      if (!response.ok) {
+        setToast('The complaint service rejected this report. Please review and retry.')
+        return
+      }
       result = await response.json()
-    } catch {
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        setToast('Could not submit this complaint. Please retry.')
+        return
+      }
       const words = draft.issue.toLowerCase().split(/\W+/).filter((word) => word.length > 3)
       const duplicate = complaints.find((item) => item.status !== 'draft' && words.some((word) => item.issue.toLowerCase().includes(word)) && (!draft.latitude || !item.latitude || Math.abs(draft.latitude - item.latitude) < 0.003))
       result = duplicate ? { ticket_id: duplicate.ticket_id, status: duplicate.status, merged: true } : { ticket_id: `CF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, status: 'filed', merged: false }
@@ -308,7 +348,7 @@ function App() {
   return <div className={`app-shell ${darkMode ? 'dark-mode' : ''}`}><aside className="sidebar"><div className="brand"><div className="brand-mark"><MapPin size={19} /></div><div><strong>Civic<span>Fix</span></strong><small>CHENNAI · CITIZEN PORTAL</small></div><button className="sidebar-close icon-button" aria-label="Close navigation" onClick={() => document.body.classList.remove('nav-open')}><X size={18} /></button></div><div className="workspace-switch"><div className="workspace-seal">C</div><div><strong>My neighbourhood</strong><small>Chennai district</small></div><ChevronDown size={15} /></div><nav className="main-nav" aria-label="Main navigation"><span className="nav-caption">WORKSPACE</span>{NAV_ITEMS.map(({ id, title, icon: Icon }) => <button key={id} onClick={() => { navigate(id); document.body.classList.remove('nav-open') }} className={`nav-link ${activePage === id || (id === 'tracking' && activePage === 'review') ? 'active' : ''}`}><Icon size={18} /><span>{title}</span>{id === 'tracking' && myComplaints.some((item) => item.status === 'escalated') && <i className="nav-alert" />}{id === 'report' && <span className="nav-shortcut">+</span>}</button>)}</nav><div className="sidebar-bottom"><div className="sidebar-help"><div className="help-symbol"><CircleHelp size={17} /></div><div><strong>Need a hand?</strong><small>We’re here to help</small></div><ChevronRight size={15} /></div><div className="sidebar-user"><div className="avatar user-avatar">A</div><div><strong>Demo resident</strong><small>Chennai resident</small></div><button className="icon-button tiny-icon" aria-label="Profile options" onClick={() => setToast('Demo citizen profile')}><MoreHorizontal size={18} /></button></div><div className="sidebar-footnote"><ShieldCheck size={13} /> Built for a better Chennai</div></div></aside>
     <main className="main-area">{Header()}{activePage === 'home' && HomePage()}{activePage === 'report' && ReportPage()}{activePage === 'review' && ReviewPage()}{activePage === 'tracking' && TrackingPage()}{activePage === 'dashboard' && DashboardPage()}</main>
     <nav className="mobile-bottom-nav" aria-label="Quick navigation">{NAV_ITEMS.filter((item) => item.id !== 'report').map(({ id, icon: Icon }) => <button key={id} className={activePage === id ? 'active' : ''} onClick={() => navigate(id)}><Icon size={19} /><span>{id === 'home' ? 'Home' : id === 'tracking' ? 'Reports' : 'Map'}</span></button>)}<button className="mobile-report" onClick={() => navigate('report')}><span><Plus size={20} /></span><span>Report</span></button></nav>
-    {agentOpen && <><button className="agent-dismiss" aria-label="Close activity panel" onClick={() => setAgentOpen(false)} /><aside className={`agent-panel ${agentBusy ? 'agent-busy' : ''}`} aria-label="AI agent activity"><div className="agent-panel-header"><div><span className="agent-live-mark"><AudioLines size={16} /></span><div><strong>Report assistant</strong><small>{agentBusy ? 'Working through your report' : 'Review complete'}</small></div></div><button className="icon-button small-icon" aria-label="Close assistant panel" onClick={() => setAgentOpen(false)}><X size={17} /></button></div><div className="agent-progress"><span style={{ width: agentBusy ? `${Math.min(92, agentEvents.length * 15)}%` : '100%' }} /></div><div className="agent-step-list">{agentEvents.map((event, index) => <div key={`${event.step}-${event.phase}-${index}`} className={`agent-step ${event.status === 'retry' ? 'step-retry' : ''} ${event.phase === 'done' ? 'step-done' : ''}`}><div className="agent-step-indicator">{event.phase === 'done' || event.status === 'complete' ? <Check size={13} /> : <i />}</div><div className="agent-step-copy"><strong>{event.action}</strong>{event.tool && <span className="tool-used">{event.tool.replaceAll('_', ' ')}</span>}{event.result?.error && <small className="step-error">{event.result.error}</small>}{event.local && index === 0 && <small>Local demo mode</small>}</div><span className="step-status">{event.status === 'retry' ? 'Retry' : event.status === 'complete' ? 'Done' : 'Live'}</span></div>)}{agentBusy && <div className="agent-waiting"><span className="typing-dots"><i /><i /><i /></span><span>Finding the right route…</span></div>}</div><div className="agent-panel-footer"><ShieldCheck size={15} /><span>Nothing will be filed without your approval.</span></div></aside></>}
+    {agentOpen && <><button className="agent-dismiss" aria-label="Close activity panel" onClick={() => setAgentOpen(false)} /><aside className={`agent-panel ${agentBusy ? 'agent-busy' : ''}`} aria-label="AI agent activity"><div className="agent-panel-header"><div><span className="agent-live-mark"><AudioLines size={16} /></span><div><strong>Report assistant</strong><small>{agentBusy ? 'Working through your report' : 'Review complete'}</small></div></div><button className="icon-button small-icon" aria-label="Close assistant panel" onClick={() => setAgentOpen(false)}><X size={17} /></button></div><div className="agent-progress"><span style={{ width: agentBusy ? `${Math.min(92, agentEvents.length * 15)}%` : '100%' }} /></div><div className="agent-step-list">{agentEvents.map((event, index) => <div key={`${event.step}-${event.phase}-${index}`} className={`agent-step ${event.status === 'retry' ? 'step-retry' : ''} ${event.phase === 'done' ? 'step-done' : ''}`}><div className="agent-step-indicator">{event.phase === 'done' || event.status === 'complete' ? <Check size={13} /> : <i />}</div><div className="agent-step-copy"><strong>{event.action}</strong>{event.tool && <span className="tool-used">{event.tool.replaceAll('_', ' ')}</span>}{event.result?.error && <small className="step-error">{event.result.error}</small>}{!event.result?.error && agentResultSummary(event) && <small className="agent-result">{agentResultSummary(event)}</small>}{event.local && index === 0 && <small>Local demo mode</small>}</div><span className="step-status">{event.status === 'retry' ? 'Retry' : event.status === 'complete' ? 'Done' : 'Live'}</span></div>)}{agentBusy && <div className="agent-waiting"><span className="typing-dots"><i /><i /><i /></span><span>Finding the right route…</span></div>}</div><div className="agent-panel-footer"><ShieldCheck size={15} /><span>Nothing will be filed without your approval.</span></div></aside></>}
     {toast && <div className="toast" role="status"><Check size={16} />{toast}<button aria-label="Dismiss message" onClick={() => setToast('')}><X size={15} /></button></div>}
   </div>
 }

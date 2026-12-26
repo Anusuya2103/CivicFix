@@ -51,6 +51,19 @@ npm run build
 
 The checked-in synthetic evaluation set contains 30 short text reports across six local departments. Current deterministic baseline: **30/30 department routes (100%)** and **30/30 text-only severity labels (100%)**. These are keyword/phrase-fixture results, not a claim of real-world model accuracy; photo severity requires a configured vision model and human review.
 
+## Record the demo
+
+With the local API and Vite servers running, install Playwright's Chromium once and record:
+
+```powershell
+npx playwright install chromium
+npm run demo:record
+```
+
+The script resets the local SQLite demo records and browser storage, records at 1920×1080 with a visible cursor and timed captions, verifies the real streamed tool responses and duplicate upvote, then exports `demo/output/civicfix-demo.mp4` at 2:45. It intentionally refuses remote URLs because no authenticated remote reset endpoint is configured. FFmpeg and ffprobe must be on `PATH`. The matching narration and voice-mux command are in [demo/voiceover.md](demo/voiceover.md).
+
+Recorded silent MP4: [demo/output/civicfix-demo.mp4](demo/output/civicfix-demo.mp4). Add your narration with the FFmpeg command in [demo/voiceover.md](demo/voiceover.md).
+
 ## Deploy free
 
 `render.yaml` defines a free Render web service for FastAPI and a free static site for Vite. Connect this repository to Render, select the blueprint, and deploy. Add `LLM_API_KEY` as a secret in the API service if model-backed analysis is desired; the fallback works without it. The generated static URL and API URL are configured in the blueprint.
