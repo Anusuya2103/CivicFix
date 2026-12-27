@@ -48,9 +48,11 @@ function agentResultSummary(event) {
   if (!result || typeof result !== 'object') return ''
   if (result.error) return result.error
   if (event.tool === 'analyze_photo') {
-    return result.source === 'vision unavailable; human review required'
-      ? 'Photo received; visual check requires human review'
-      : `Severity: ${result.severity || 'review needed'}`
+    if (result.source !== 'vision model') return result.source || 'Vision result unavailable'
+    const issue = result.issue_type || 'issue not classified'
+    const severity = result.severity || 'severity not classified'
+    const hazards = Array.isArray(result.hazards) && result.hazards.length ? ` · Hazard: ${result.hazards.join(', ')}` : ''
+    return `Detected ${issue} · Severity ${severity}${hazards}`
   }
   if (event.tool === 'get_location') return result.latitude == null ? result.address : `Pin: ${result.latitude.toFixed(4)}, ${result.longitude.toFixed(4)}`
   if (event.tool === 'find_department') return `${result.name} · ${result.sla_hours}h response target`
@@ -279,7 +281,24 @@ function App() {
     const file = event.target.files?.[0]
     if (!file) return
     if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) { setToast('Choose an image under 5 MB.'); return }
-    const reader = new FileReader(); reader.onload = () => setPhoto({ name: file.name, dataUrl: reader.result }); reader.readAsDataURL(file)
+    const objectUrl = URL.createObjectURL(file)
+    const image = new Image()
+    image.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      canvas.getContext('2d')?.drawImage(image, 0, 0)
+      canvas.toBlob((blob) => {
+        URL.revokeObjectURL(objectUrl)
+        if (!blob) { setToast('Could not prepare this photo. Try a JPEG or PNG image.'); return }
+        const reader = new FileReader()
+        reader.onload = () => setPhoto({ name: file.name, dataUrl: reader.result })
+        reader.onerror = () => setToast('Could not read this photo. Please try another image.')
+        reader.readAsDataURL(blob)
+      }, 'image/jpeg', 0.9)
+    }
+    image.onerror = () => { URL.revokeObjectURL(objectUrl); setToast('Could not open this photo. Please try a JPEG or PNG image.') }
+    image.src = objectUrl
   }
 
   function requestLocation() {

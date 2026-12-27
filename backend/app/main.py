@@ -65,7 +65,14 @@ def startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "llm_configured": str(bool(os.getenv("LLM_API_KEY"))).lower()}
+    vision_model = os.getenv("LLM_VISION_MODEL", "gpt-4o-mini")
+    configured = bool(os.getenv("LLM_API_KEY"))
+    return {
+        "status": "ok",
+        "llm_configured": str(configured).lower(),
+        "vision_configured": str(configured).lower(),
+        "vision_model": vision_model,
+    }
 
 
 @app.get("/api/departments")

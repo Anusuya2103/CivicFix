@@ -119,18 +119,25 @@ def analyze_photo(issue: str, photo_data_url: str | None) -> dict[str, Any]:
     api_key = os.getenv("LLM_API_KEY")
     if not api_key:
         return {"issue_type": "photo received", "severity": "medium", "hazards": [], "source": "vision unavailable; human review required"}
+    if not photo_data_url.startswith(("data:image/jpeg;", "data:image/png;", "data:image/webp;", "data:image/gif;")):
+        raise ValueError("Photo analysis requires a JPEG, PNG, WEBP, or GIF data URL.")
     client = _client()
-    image = photo_data_url if photo_data_url.startswith("data:image/") else f"data:image/jpeg;base64,{photo_data_url}"
+    model = os.getenv("LLM_VISION_MODEL", "gpt-4o-mini")
     response = client.chat.completions.create(
-        model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
+        model=model,
         messages=[
             {"role": "system", "content": "Inspect civic issue photos only. Return JSON with issue_type, severity (low/medium/high/critical), hazards (array). Do not identify people."},
-            {"role": "user", "content": [{"type": "text", "text": issue}, {"type": "image_url", "image_url": {"url": image}}]},
+                {"role": "user", "content": [{"type": "text", "text": issue}, {"type": "image_url", "image_url": {"url": photo_data_url}}]},
         ],
         response_format={"type": "json_object"},
     )
     result = json.loads(response.choices[0].message.content or "{}")
+    if not isinstance(result.get("issue_type"), str) or result.get("severity") not in {"low", "medium", "high", "critical"}:
+        raise ValueError("Vision model returned an invalid issue type or severity.")
+    if not isinstance(result.get("hazards", []), list):
+        raise ValueError("Vision model returned invalid hazards.")
     result["source"] = "vision model"
+    result["model"] = model
     return result
 
 

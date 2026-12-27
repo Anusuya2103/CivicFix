@@ -1,10 +1,11 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from app import db
 from app.agent import run_agent, sanitize_issue
-from app.tools import execute_tool, find_department, score_priority, tool_schemas
+from app.tools import analyze_photo, execute_tool, find_department, score_priority, tool_schemas
 
 
 def test_department_retrieval_routes_common_issues():
@@ -48,6 +49,73 @@ def test_guardrails_redact_contact_and_reject_abuse():
 def test_vision_payload_is_not_requested_from_the_model():
     schema = next(item["function"]["parameters"] for item in tool_schemas() if item["function"]["name"] == "analyze_photo")
     assert "photo_data_url" not in schema["properties"]
+
+
+def test_vision_sends_raster_data_url_to_configured_vision_model(monkeypatch):
+    from app import tools
+
+    captured = {}
+
+    class ChatCompletions:
+        def create(self, **kwargs):
+            captured.update(kwargs)
+            message = SimpleNamespace(content=json.dumps({"issue_type": "pothole", "severity": "high", "hazards": ["road hazard"]}))
+            return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=ChatCompletions()))
+    monkeypatch.setattr(tools, "_client", lambda: client)
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "gpt-4o-mini")
+    monkeypatch.setenv("LLM_VISION_MODEL", "gpt-4.1-mini")
+    photo = "data:image/jpeg;base64,ZmFrZS1waG90bw=="
+
+    result = analyze_photo("Pothole near school", photo)
+
+    assert result["issue_type"] == "pothole"
+    assert result["severity"] == "high"
+    assert result["model"] == "gpt-4.1-mini"
+    assert captured["model"] == "gpt-4.1-mini"
+    image = captured["messages"][1]["content"][1]
+    assert image["type"] == "image_url"
+    assert image["image_url"]["url"] == photo
+
+
+def test_vision_rejects_svg_data_urls(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    with pytest.raises(ValueError, match="requires a JPEG"):
+        analyze_photo("Pothole by school", "data:image/svg+xml;base64,PHN2Zz4=")
+
+
+def test_photo_agent_turn_uses_vision_model(monkeypatch):
+    from app import agent
+
+    captured = {}
+
+    class Message:
+        content = "Review the attached civic issue photo."
+        tool_calls = None
+
+        @staticmethod
+        def model_dump(exclude_none=True):
+            return {"role": "assistant", "content": Message.content}
+
+    class ChatCompletions:
+        def create(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(choices=[SimpleNamespace(message=Message())])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=ChatCompletions()))
+    monkeypatch.setattr(agent, "_client", lambda: client)
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "text-only-model")
+    monkeypatch.setenv("LLM_VISION_MODEL", "gpt-4o-mini")
+
+    list(agent.run_agent("Pothole near school", "test-user", photo_data_url="data:image/jpeg;base64,ZmFrZQ=="))
+
+    assert captured["model"] == "gpt-4o-mini"
+    user_parts = captured["messages"][1]["content"]
+    assert user_parts[1]["type"] == "image_url"
+    assert user_parts[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
 
 
 def test_fallback_streams_plan_act_observe_and_never_files(monkeypatch, tmp_path):

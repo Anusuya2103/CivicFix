@@ -87,7 +87,8 @@ def run_agent(issue: str, user_id: str, latitude: float | None = None, longitude
         final_step = step
         yield _event(step, "plan", "Planning the next safe step")
         try:
-            response = client.chat.completions.create(model=os.getenv("LLM_MODEL", "gpt-4o-mini"), messages=messages, tools=tool_schemas(), tool_choice="auto")
+            model = os.getenv("LLM_VISION_MODEL", "gpt-4o-mini") if photo_data_url else os.getenv("LLM_MODEL", "gpt-4o-mini")
+            response = client.chat.completions.create(model=model, messages=messages, tools=tool_schemas(), tool_choice="auto")
         except Exception as error:
             yield _event(step, "fallback", "AI provider unavailable; switching to local routing and drafting", status="retry")
             yield from _fallback(safe_issue, user_id, latitude, longitude, photo_data_url)

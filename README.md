@@ -38,7 +38,7 @@ python -m uvicorn app.main:app --app-dir backend --reload --port 8000
 npm run dev
 ```
 
-The frontend is at `http://localhost:5173`; Vite proxies `/api` to port 8000. Without an LLM key, the local tool loop and mock filing remain usable. For model tool calling and photo vision, set `LLM_PROVIDER=openai-compatible` (or `openai`), `LLM_MODEL`, and `LLM_API_KEY` in `backend/.env`. Set `LLM_BASE_URL` for an OpenAI-compatible endpoint. Never commit `.env` files.
+The frontend is at `http://localhost:5173`; Vite proxies `/api` to port 8000. Without an LLM key, the local tool loop and mock filing remain usable. For model tool calling and photo vision, set `LLM_PROVIDER=openai-compatible` (or `openai`), `LLM_MODEL`, `LLM_VISION_MODEL=gpt-4o-mini`, and `LLM_API_KEY` in `backend/.env`. `gpt-4o-mini` accepts image inputs; for another provider, set `LLM_VISION_MODEL` to its image-capable model. Set `LLM_BASE_URL` for an OpenAI-compatible endpoint. Never commit `.env` files.
 
 ## Tests and evaluation
 
@@ -60,9 +60,9 @@ npx playwright install chromium
 npm run demo:record
 ```
 
-The script resets the local SQLite demo records and browser storage, records at 1920×1080 with a visible cursor and timed captions, verifies the real streamed tool responses and duplicate upvote, then exports `demo/output/civicfix-demo.mp4` at 2:45. It intentionally refuses remote URLs because no authenticated remote reset endpoint is configured. FFmpeg and ffprobe must be on `PATH`. The matching narration and voice-mux command are in [demo/voiceover.md](demo/voiceover.md).
+The script requires configured vision credentials, resets the local SQLite demo records and browser storage, records at 1920×1080 with a visible cursor and timed captions, zooms the live agent panel, verifies the real detected issue/severity and streamed tools, and then exports `demo/output/civicfix-demo.mp4` at 2:45. It intentionally refuses remote URLs because no authenticated remote reset endpoint is configured. FFmpeg and ffprobe must be on `PATH`. The matching narration and voice-mux command are in [demo/voiceover.md](demo/voiceover.md).
 
-Recorded silent MP4: [demo/output/civicfix-demo.mp4](demo/output/civicfix-demo.mp4). Add your narration with the FFmpeg command in [demo/voiceover.md](demo/voiceover.md).
+The checked-in silent MP4 predates vision configuration and truthfully shows the no-key human-review fallback; it is not the requested vision-enabled take. The recorder refuses to replace it until the API reports configured vision and returns an actual photo classification. Add narration to a successful fresh take with the FFmpeg command in [demo/voiceover.md](demo/voiceover.md).
 
 ## Deploy free
 

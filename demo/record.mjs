@@ -20,6 +20,23 @@ function localHost(url) {
 
 async function addOverlays(page) {
   await page.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = `
+      @keyframes demo-cursor-wander {
+        0% { translate: 0 0; }
+        33% { translate: 22px 12px; }
+        66% { translate: -13px 21px; }
+        100% { translate: 16px -10px; }
+      }
+      @keyframes demo-caption-pulse { 50% { opacity: .45; transform: scale(.82); } }
+      .demo-zoom.agent-panel { top: 78px; right: 24px; bottom: 170px; width: 390px; transform: scale(1.18); transform-origin: top right; transition: transform .45s ease, width .45s ease, top .45s ease, bottom .45s ease; }
+      .demo-caption-dots { display: inline-flex; gap: 7px; margin-left: 14px; vertical-align: middle; }
+      .demo-caption-dots i { width: 7px; height: 7px; border-radius: 50%; background: #a7dbc3; animation: demo-caption-pulse .9s ease-in-out infinite alternate; }
+      .demo-caption-dots i:nth-child(2) { animation-delay: .3s; }
+      .demo-caption-dots i:nth-child(3) { animation-delay: .6s; }
+      #demo-visible-cursor { animation: demo-cursor-wander 5.5s ease-in-out infinite alternate; }
+    `
+    document.head.append(style)
     const cursor = document.createElement('div')
     cursor.id = 'demo-visible-cursor'
     cursor.style.cssText = 'position:fixed;z-index:2147483647;left:0;top:0;width:24px;height:24px;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #10231dcc;pointer-events:none;transform:translate(-50%,-50%);transition:width .12s,height .12s,background .12s;display:none'
@@ -38,12 +55,13 @@ async function addOverlays(page) {
     const caption = document.createElement('div')
     caption.id = 'demo-caption'
     caption.style.cssText = 'position:fixed;z-index:2147483646;left:50%;bottom:28px;max-width:1120px;padding:13px 22px;transform:translateX(-50%);border:1px solid #ffffff44;border-radius:7px;background:#13241feF;color:#fff;font:600 19px/1.35 Inter,Arial,sans-serif;text-align:center;box-shadow:0 4px 18px #12231e55;pointer-events:none;white-space:pre-line'
+    caption.innerHTML = '<span id="demo-caption-copy"></span><span class="demo-caption-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     document.body.append(caption)
   })
 }
 
 async function setCaption(page, text) {
-  await page.evaluate((value) => { document.querySelector('#demo-caption').textContent = value }, text)
+  await page.evaluate((value) => { document.querySelector('#demo-caption-copy').textContent = value }, text)
 }
 
 async function moveAndClick(page, locator) {
@@ -72,15 +90,19 @@ async function resetLocalDemo() {
   const response = await fetch(`${apiURL}/api/health`)
   assert.equal(response.status, 200, 'FastAPI must be running before recording.')
   const health = await response.json()
+  if (health.vision_configured !== 'true') {
+    throw new Error('Real photo vision is not configured. Set LLM_API_KEY and an image-capable LLM_VISION_MODEL in backend/.env, restart FastAPI, and retry; no video was recorded.')
+  }
+  if (!health.vision_model) throw new Error('The API did not report an LLM_VISION_MODEL; refusing to record an unverified vision result.')
   execFileSync(process.env.PYTHON || 'python', ['backend/evals/reset_demo.py', '--confirm'], { cwd: root, stdio: 'inherit', env: process.env })
   return health
 }
 
 async function main() {
   await mkdir(outputDirectory, { recursive: true })
+  const health = await resetLocalDemo()
   await rm(path.join(outputDirectory, 'civicfix-demo.webm'), { force: true })
   await rm(path.join(outputDirectory, 'civicfix-demo.mp4'), { force: true })
-  const health = await resetLocalDemo()
 
   const browser = await chromium.launch({ headless: true })
   const context = await browser.newContext({
@@ -89,13 +111,19 @@ async function main() {
     deviceScaleFactor: 1,
     geolocation: pin,
     permissions: ['geolocation'],
-    reducedMotion: 'reduce',
+    reducedMotion: 'no-preference',
     recordVideo: { dir: outputDirectory, size: { width, height } },
   })
   await context.addInitScript(() => localStorage.removeItem('civicfix-complaints'))
   const page = await context.newPage()
   const start = Date.now()
   let finalVideoPath
+  let submittedPhotoType
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/agent/stream') && request.method() === 'POST') {
+      try { submittedPhotoType = request.postDataJSON()?.photo_data_url?.slice(0, 32) } catch { /* The assertion below reports a missing payload. */ }
+    }
+  })
 
   try {
     await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 20000 })
@@ -117,11 +145,11 @@ async function main() {
     await page.getByText('synthetic-pothole.svg').waitFor({ state: 'visible' })
     await moveAndClick(page, page.getByRole('button', { name: 'Use my location' }))
     await page.getByRole('button', { name: 'Location added' }).waitFor({ timeout: 8000 })
-    await setCaption(page, health.llm_configured === 'true'
-      ? 'Photo attached · vision result will be reviewed by the resident'
-      : 'Photo attached · vision unavailable, so human review is required')
+    await setCaption(page, `Photo attached · ${health.vision_model} vision analysis enabled`)
     await moveAndClick(page, page.getByRole('button', { name: 'Continue', exact: true }))
     await page.locator('.agent-panel').waitFor({ state: 'visible' })
+    await page.locator('.agent-panel').evaluate((panel) => panel.classList.add('demo-zoom'))
+    assert.equal(submittedPhotoType, 'data:image/jpeg;base64,', 'Uploaded photo was not normalized to JPEG before the vision request.')
     await page.locator('.agent-step .tool-used').filter({ hasText: 'draft complaint' }).waitFor({ timeout: 45000 })
     await page.locator('.agent-step.step-done').waitFor({ timeout: 10000 })
     const toolNames = await page.locator('.agent-step .tool-used').allTextContents()
@@ -129,6 +157,11 @@ async function main() {
       assert.ok(toolNames.includes(requiredTool), `Agent response did not include ${requiredTool}; refusing to record a simulated result.`)
     }
     assert.equal(await page.getByText('Local demo mode', { exact: true }).count(), 0, 'Frontend-only fallback is not accepted as a real agent response.')
+    const visionStep = page.locator('.agent-step').filter({ has: page.locator('.tool-used', { hasText: 'analyze photo' }) })
+    const visionResult = await visionStep.locator('.agent-result').innerText()
+    assert.match(visionResult, /^Detected .+ · Severity (low|medium|high|critical)/, `Expected a real detected issue and severity, got: ${visionResult}`)
+    assert.doesNotMatch(visionResult, /unavailable|human review required/i)
+    await page.locator('.agent-panel').evaluate((panel) => panel.classList.remove('demo-zoom'))
     await waitUntil(start, 95000, page)
 
     await moveAndClick(page, page.getByRole('button', { name: 'Close assistant panel' }))
