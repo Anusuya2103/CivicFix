@@ -80,6 +80,27 @@ def test_vision_sends_raster_data_url_to_configured_vision_model(monkeypatch):
     assert image["image_url"]["url"] == photo
 
 
+def test_gemini_client_uses_official_openai_compatibility_endpoint(monkeypatch):
+    from app import tools
+
+    created = {}
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            created.update(kwargs)
+
+    monkeypatch.setattr("openai.OpenAI", FakeOpenAI)
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "local-test-key")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+
+    tools._client()
+
+    assert created["base_url"] == "https://generativelanguage.googleapis.com/v1beta/openai/"
+    assert created["api_key"] == "local-test-key"
+
+
 def test_vision_rejects_svg_data_urls(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     with pytest.raises(ValueError, match="requires a JPEG"):

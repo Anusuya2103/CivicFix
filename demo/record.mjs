@@ -29,7 +29,10 @@ async function addOverlays(page) {
         100% { translate: 16px -10px; }
       }
       @keyframes demo-caption-pulse { 50% { opacity: .45; transform: scale(.82); } }
-      .demo-zoom.agent-panel { top: 78px; right: 24px; bottom: 170px; width: 390px; transform: scale(1.18); transform-origin: top right; transition: transform .45s ease, width .45s ease, top .45s ease, bottom .45s ease; }
+      .demo-zoom.agent-panel { top: 80px; right: 24px; bottom: 220px; width: 430px; transform: scale(1.28); transform-origin: top right; transition: transform .45s ease, width .45s ease, top .45s ease, bottom .45s ease; }
+      .demo-zoom .agent-step-copy strong { font-size: 11px; }
+      .demo-zoom .agent-step-copy small { font-size: 9px; line-height: 1.4; }
+      .demo-zoom .tool-used { font-size: 8px; }
       .demo-caption-dots { display: inline-flex; gap: 7px; margin-left: 14px; vertical-align: middle; }
       .demo-caption-dots i { width: 7px; height: 7px; border-radius: 50%; background: #a7dbc3; animation: demo-caption-pulse .9s ease-in-out infinite alternate; }
       .demo-caption-dots i:nth-child(2) { animation-delay: .3s; }
@@ -149,7 +152,7 @@ async function main() {
     await moveAndClick(page, page.getByRole('button', { name: 'Continue', exact: true }))
     await page.locator('.agent-panel').waitFor({ state: 'visible' })
     await page.locator('.agent-panel').evaluate((panel) => panel.classList.add('demo-zoom'))
-    assert.equal(submittedPhotoType, 'data:image/jpeg;base64,', 'Uploaded photo was not normalized to JPEG before the vision request.')
+    assert.ok(submittedPhotoType?.startsWith('data:image/jpeg;base64,'), 'Uploaded photo was not normalized to JPEG before the vision request.')
     await page.locator('.agent-step .tool-used').filter({ hasText: 'draft complaint' }).waitFor({ timeout: 45000 })
     await page.locator('.agent-step.step-done').waitFor({ timeout: 10000 })
     const toolNames = await page.locator('.agent-step .tool-used').allTextContents()
@@ -187,7 +190,7 @@ async function main() {
     await setCaption(page, 'Submit the same report again to test real text-and-location duplicate matching.')
     await moveAndClick(page, page.locator('.sidebar').getByRole('button', { name: /Report a problem/ }))
     await moveAndClick(page, page.getByRole('button', { name: 'Continue', exact: true }))
-    await page.locator('.agent-step .tool-used').filter({ hasText: 'check duplicates' }).waitFor({ timeout: 10000 })
+    await page.locator('.agent-step .tool-used').filter({ hasText: 'check duplicates' }).waitFor({ timeout: 45000 })
     await page.getByText(/1 similar nearby report\(s\) found/).waitFor({ timeout: 10000 })
     await page.locator('.agent-step.step-done').waitFor({ timeout: 10000 })
     await setCaption(page, 'Duplicate detected · one matching nearby report found')

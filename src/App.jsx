@@ -58,7 +58,7 @@ function agentResultSummary(event) {
   if (event.tool === 'find_department') return `${result.name} · ${result.sla_hours}h response target`
   if (event.tool === 'check_duplicates') return result.matches?.length ? `${result.matches.length} similar nearby report(s) found` : 'No nearby duplicate found'
   if (event.tool === 'score_priority') return `Priority ${result.score}/100 · ${result.label}`
-  if (event.tool === 'draft_complaint') return `${result.department} · bilingual draft ready`
+  if (event.tool === 'draft_complaint') return 'Bilingual complaint letter ready'
   if (event.tool === 'file_complaint') return `${result.ticket_id}${result.merged ? ' · added as an upvote' : ' · ticket created'}`
   if (event.tool === 'escalate') return result.breached ? 'SLA breach approved and escalated' : 'SLA has not been breached'
   return ''

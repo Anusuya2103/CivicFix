@@ -72,6 +72,7 @@ def health() -> dict[str, str]:
         "llm_configured": str(configured).lower(),
         "vision_configured": str(configured).lower(),
         "vision_model": vision_model,
+        "provider": os.getenv("LLM_PROVIDER", "openai-compatible"),
     }
 
 

@@ -286,11 +286,17 @@ def tool_schemas() -> list[dict[str, Any]]:
 
 def _client() -> Any:
     provider = os.getenv("LLM_PROVIDER", "openai-compatible").lower()
-    if provider not in {"openai", "openai-compatible"}:
-        raise ValueError("LLM_PROVIDER must be 'openai' or 'openai-compatible'.")
+    if provider not in {"openai", "openai-compatible", "gemini"}:
+        raise ValueError("LLM_PROVIDER must be 'openai', 'openai-compatible', or 'gemini'.")
     from openai import OpenAI
 
-    options: dict[str, Any] = {"api_key": os.environ["LLM_API_KEY"]}
-    if os.getenv("LLM_BASE_URL"):
-        options["base_url"] = os.environ["LLM_BASE_URL"]
+    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("LLM_API_KEY")
+    if not api_key:
+        raise ValueError("Set GEMINI_API_KEY or LLM_API_KEY for the configured provider.")
+    options: dict[str, Any] = {"api_key": api_key}
+    base_url = os.getenv("LLM_BASE_URL")
+    if provider == "gemini" and not base_url:
+        base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    if base_url:
+        options["base_url"] = base_url
     return OpenAI(**options)
