@@ -51,25 +51,12 @@ npm run build
 
 The checked-in synthetic evaluation set contains 30 short text reports across six local departments. Current deterministic baseline: **30/30 department routes (100%)** and **30/30 text-only severity labels (100%)**. These are keyword/phrase-fixture results, not a claim of real-world model accuracy; photo severity requires a configured vision model and human review.
 
-## Record the demo
-
-With the local API and Vite servers running, install Playwright's Chromium once and record:
-
-```powershell
-npx playwright install chromium
-npm run demo:record
-```
-
-The script requires configured vision credentials, resets the local SQLite demo records and browser storage, records at 1920×1080 with a visible cursor and timed captions, zooms the live agent panel, verifies the real detected issue/severity and streamed tools, and then exports `demo/output/civicfix-demo.mp4` at 2:45. It intentionally refuses remote URLs because no authenticated remote reset endpoint is configured. FFmpeg and ffprobe must be on `PATH`. The matching narration and voice-mux command are in [demo/voiceover.md](demo/voiceover.md).
-
-The checked-in silent MP4 is the Gemini vision-enabled take. It shows the model-reported issue type, severity, and hazards in the zoomed agent panel, and the recorder verifies the real streamed tool events, persisted ticket, duplicate upvote, and approved escalation before exporting. Add narration with the FFmpeg command in [demo/voiceover.md](demo/voiceover.md).
-
 ## Deploy free
 
 `render.yaml` defines a free Render web service for FastAPI and a free static site for Vite. Connect this repository to Render, select the blueprint, and deploy. Add `LLM_API_KEY` as a secret in the API service if model-backed analysis is desired; the fallback works without it. The generated static URL and API URL are configured in the blueprint.
 
 The free API filesystem is ephemeral, so its SQLite file is suitable only for this demo. Free instances may sleep between visits. School and hospital proximity points are illustrative demo coordinates, not verified points of interest. Use durable storage, authentication, rate limiting, and a real department integration before any real-world deployment.
 
-## Demo and privacy
+## Privacy and limitations
 
-See [DEMO.md](DEMO.md) for a recording outline designed to stay under three minutes. The included portal is a mock. Do not enter sensitive personal information: contact-like phone numbers and email addresses are redacted before agent processing; report text and approximate locations are persisted in the local demo database/browser storage.
+The department portal is a mock and does not contact a government agency. Do not enter sensitive personal information: contact-like phone numbers and email addresses are redacted before agent processing; report text and approximate locations are persisted in the local demo database/browser storage.

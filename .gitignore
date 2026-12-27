@@ -32,3 +32,5 @@ backend/__pycache__/
 backend/**/__pycache__/
 .pytest_cache/
 demo/output/
+demo/
+DEMO.md
